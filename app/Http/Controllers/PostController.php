@@ -4,84 +4,72 @@ namespace App\Http\Controllers;
 
 use App\Models\Post;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth; // 👈 Make sure this is imported
 
 class PostController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $posts = Post::latest()->paginate(5); // Get latest posts, 5 per page
-        return view('posts.index', compact('posts'));
-    }
+    // OLD WAY (causes the error)
+    // $posts = Auth::user()->posts()->latest()->get();
 
-    /**
-     * Show the form for creating a new resource.
-     */
+    // NEW WAY (fixes the error)
+    $posts = Auth::user()->posts()->latest()->paginate(10); // Change 10 to how many posts you want per page
+
+    return view('posts.index', compact('posts'));
+    }
     public function create()
     {
-        return view('posts.create');
+    return view('posts.create');
     }
-
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        // Validate the request
-        $request->validate([
-            'title' => 'required|string|max:255',
-            'body' => 'required|string',
+        $validated = $request->validate([
+            'title' => 'required|max:255',
+            'body' => 'required',
         ]);
 
-        Post::create($request->all());
+        // Automatically add the current user's ID to the new post
+        Auth::user()->posts()->create($validated);
 
-        return redirect()->route('posts.index')
-                         ->with('success', 'Post created successfully.');
+        return redirect()->route('posts.index');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Post $post)
-    {
-        return view('posts.show', compact('post'));
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(Post $post)
     {
+        // Check if the logged-in user owns this post
+        if (Auth::id() !== $post->user_id) {
+            abort(403);
+        }
         return view('posts.edit', compact('post'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, Post $post)
     {
-        // Validate the request
-        $request->validate([
-            'title' => 'required|string|max:255',
-            'body' => 'required|string',
+        // Check if the logged-in user owns this post
+        if (Auth::id() !== $post->user_id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|max:255',
+            'body' => 'required',
         ]);
 
-        $post->update($request->all());
-
-        return redirect()->route('posts.index')
-                         ->with('success', 'Post updated successfully.');
+        $post->update($validated);
+        return redirect()->route('posts.index');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Post $post)
     {
-        $post->delete();
+        // Check if the logged-in user owns this post
+        if (Auth::id() !== $post->user_id) {
+            abort(403);
+        }
 
-        return redirect()->route('posts.index')
-                         ->with('success', 'Post deleted successfully.');
+        $post->delete();
+        return redirect()->route('posts.index');
     }
+
+    // Your create() and show() methods should be fine without changes.
 }
